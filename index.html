@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modular SIL Vehicle Fault Diagnosis Pipeline — TQDV30 (Linköping University)</title>
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --navy: #1b365d;
+      --navy-soft: #eaf0f8;
+      --steel: #2563eb;
+      --teal: #0f766e;
+      --teal-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --crimson: #b91c1c;
+      --crimson-soft: #fef2f2;
+      --violet: #5b21b6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 22px 18px 30px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Academic Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--navy);
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+    h1 {
+      margin: 3px 0 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .subtitle { margin: 0; font-size: 12.5px; color: var(--ink-muted); max-width: 760px; }
+
+    /* Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .btn {
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { background: var(--surface-subtle); }
+    .btn-navy { background: var(--navy); color: #ffffff; border-color: var(--navy); }
+    .btn-navy:hover { background: #142947; }
+    .btn.active { background: var(--navy); color: #ffffff; border-color: var(--navy); }
+
+    /* Control Cards */
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+
+    /* Pipeline Header Strip */
+    .stage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .clock-readout { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; font-weight: 700; color: var(--navy); }
+    .pill {
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    /* SVG Flow Animations */
+    @keyframes dashFlow { to { stroke-dashoffset: -24; } }
+    .flow-edge { stroke-dasharray: 6 6; animation: dashFlow 0.85s linear infinite; }
+    .flow-paused { animation-play-state: paused; }
+    @keyframes stateGlow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    .state-loop { animation: stateGlow 1.3s ease-in-out infinite; }
+
+    /* Live Equations Grid */
+    .eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+    .eq-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--navy);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .eq-head { font-size: 11px; font-weight: 700; color: var(--navy); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
+    .eq-math { font-family: Consolas, "Courier New", monospace; font-size: 12px; color: var(--ink); }
+    .eq-live { font-family: Consolas, "Courier New", monospace; font-size: 11.5px; color: var(--teal); font-weight: 600; margin-top: 3px; }
+
+    /* Trace Log */
+    .trace-box {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11.8px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .trace-muted { color: #94a3b8; }
+
+    .footnote {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Academic Header -->
+    <div class="header">
+      <div>
+        <div class="kicker">Linköping University &middot; MSc Computer Science (TQDV30) &middot; Interactive Architecture Walkthrough</div>
+        <h1>Modular Streaming Architecture &amp; SIL Fault-Injection Pipeline</h1>
+        <p class="subtitle">
+          High-level causal process view of 20 Hz LiU-ICE telemetry flowing through SIL perturbation <em>F(S, F)</em>, stateless and stateful residual generators, multi-residual combination (&Sigma;), change detection, open-set isolation, and real-time latency profiling.
+        </p>
+      </div>
+      <div class="btn-row">
+        <button id="btnPlay" class="btn btn-navy">Pause</button>
+        <button id="btnStep" class="btn">Step +1 (Causal)</button>
+        <button id="btnReset" class="btn">Reset (t = 118.0 s)</button>
+      </div>
+    </div>
+
+    <!-- Interactive Controls -->
+    <div class="controls">
+      <div class="card">
+        <div class="card-title">1. Physical Engine Scenario (Onset at t = 120.0 s)</div>
+        <div class="btn-row" id="scenarioBtns">
+          <button data-val="NF" class="btn ctrl-btn">Nominal (NF)</button>
+          <button data-val="fpic" class="btn ctrl-btn">Sensor Fault fypic (+10%)</button>
+          <button data-val="fiml" class="btn ctrl-btn">Intake Leak fiml (6 mm)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">2. SIL Telemetry Perturbation Operator F(S, F)</div>
+        <div class="btn-row" id="glitchBtns">
+          <button data-val="clean" class="btn ctrl-btn">Clean 20 Hz</button>
+          <button data-val="drop" class="btn ctrl-btn">Packet Drop (15%)</button>
+          <button data-val="jitter" class="btn ctrl-btn">Timing Jitter (&plusmn;15 ms)</button>
+          <button data-val="stuck" class="btn ctrl-btn">Stuck-At Frame</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">3. Residual Execution Backend (Latency Profile)</div>
+        <div class="btn-row" id="kernelBtns">
+          <button data-val="cpp" class="btn ctrl-btn">C++ Observer (pybind11)</button>
+          <button data-val="python" class="btn ctrl-btn">Python 10-Model NODE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Animated Pipeline -->
+    <div class="card" style="overflow-x: auto;">
+      <div class="stage-bar">
+        <div>
+          <span style="font-size:12px; color:var(--ink-muted); font-weight:600;">Causal Stream Clock: </span>
+          <span id="simClock" class="clock-readout">t = 118.00 s (sample #0, dt = 0.05 s)</span>
+        </div>
+        <span id="statusPill" class="pill">NOMINAL OPERATION</span>
+      </div>
+
+      <svg id="pipelineSvg" viewBox="0 0 1120 352" style="width:100%; min-width:900px; height:auto; display:block;">
+        <defs>
+          <marker id="arrNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#1b365d" />
+          </marker>
+          <marker id="arrSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+          </marker>
+          <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+          </marker>
+        </defs>
+
+        <!-- STAGE 1: LiU-ICE Stream -->
+        <g transform="translate(10, 18)">
+          <rect width="184" height="316" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <rect width="184" height="32" rx="10" fill="#1b365d" />
+          <rect y="20" width="184" height="12" fill="#1b365d" />
+          <text x="92" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">1. LiU-ICE 20 Hz Stream</text>
+
+          <rect x="12" y="44" width="160" height="114" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="20" y="61" font-size="11.5" font-weight="600" fill="#475569">y_pic (blue) vs y_pim (teal)</text>
+          <line x1="20" y1="146" x2="164" y2="146" stroke="#e2e8f0" stroke-width="1" />
+          <polyline id="sparkPic" fill="none" stroke="#2563eb" stroke-width="2" points="20,105 164,105" />
+          <polyline id="sparkPim" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="4 2" points="20,128 164,128" />
+
+          <rect x="12" y="168" width="160" height="136" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="20" y="187" font-size="11.5" font-weight="700" fill="#1b365d">CSV Frame (11 cols)</text>
+          <text x="20" y="205" font-size="11.5" fill="#475569">8 sensors + 2 actuators</text>
+          <text id="s1Pic" x="20" y="228" font-size="11.5" font-family="Consolas,monospace" fill="#2563eb">y_pic: 118.0 kPa</text>
+          <text id="s1Pim" x="20" y="247" font-size="11.5" font-family="Consolas,monospace" fill="#0f766e">y_pim:  79.4 kPa</text>
+          <text id="s1FaultTag" x="20" y="272" font-size="11.5" font-weight="700" fill="#15803d">Plant: Nominal</text>
+          <text x="20" y="292" font-size="11" fill="#64748b">WLTP / unseen cycles</text>
+        </g>
+
+        <!-- Edge 1 -> 2 + Animated Pulse -->
+        <line x1="194" y1="176" x2="232" y2="176" stroke="#1b365d" stroke-width="2" class="flow-edge" marker-end="url(#arrNavy)" />
+        <circle id="tok12" cx="210" cy="176" r="4.5" fill="#1b365d" />
+
+        <!-- STAGE 2: SIL Fault Operator -->
+        <g transform="translate(236, 48)">
+          <rect width="172" height="256" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" />
+          <rect width="172" height="32" rx="10" fill="#b45309" />
+          <rect y="20" width="172" height="12" fill="#b45309" />
+          <text x="86" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">2. SIL Operator F(S, F)</text>
+
+          <rect x="12" y="44" width="148" height="92" rx="6" fill="#ffffff" stroke="#fde68a" />
+          <text x="86" y="63" text-anchor="middle" font-size="11.5" fill="#64748b">Perturbation Mode</text>
+          <text id="s2Mode" x="86" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Clean 20 Hz</text>
+          <text id="s2Action" x="86" y="106" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">S* = S (pass)</text>
+          <text id="s2Dt" x="86" y="125" text-anchor="middle" font-size="11" font-family="Consolas,monospace" fill="#475569">dt_eff = 50.0 ms</text>
+
+          <rect x="12" y="148" width="148" height="94" rx="6" fill="#ffffff" stroke="#fde68a" />
+          <text x="86" y="169" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">Causal Stream Driver</text>
+          <text x="86" y="189" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#334155">Input(sample_t)</text>
+          <text x="86" y="209" text-anchor="middle" font-size="11" fill="#64748b">Seeded YAML scenario</text>
+          <text x="86" y="228" text-anchor="middle" font-size="11" fill="#15803d" font-weight="600">Zero future lookahead</text>
+        </g>
+
+        <!-- Edge 2 -> 3 + Animated Pulse -->
+        <line x1="408" y1="176" x2="446" y2="176" stroke="#1b365d" stroke-width="2" class="flow-edge" marker-end="url(#arrNavy)" />
+        <circle id="tok23" cx="424" cy="176" r="4.5" fill="#b45309" />
+
+        <!-- STAGE 3: Composable DiagnosisSystem DAG -->
+        <g transform="translate(450, 14)">
+          <rect width="414" height="324" rx="12" fill="#f1f5f9" stroke="#1b365d" stroke-width="2" />
+          <rect width="414" height="32" rx="12" fill="#1b365d" />
+          <rect y="20" width="414" height="12" fill="#1b365d" />
+          <text x="207" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">3. Composable DiagnosisSystem DAG (LiU-ICE Docker Adapter)</text>
+
+          <!-- r1 Stateless -->
+          <rect x="14" y="46" width="120" height="54" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.5" />
+          <text x="74" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">r1 Stateless Alg.</text>
+          <text id="vR1" x="74" y="86" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#334155">r1 = +0.12 kPa</text>
+
+          <!-- r2 Stateful Observer with recursive state loop -->
+          <rect x="14" y="132" width="120" height="66" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.8" />
+          <path d="M 48 132 C 48 106, 100 106, 100 128" fill="none" stroke="#0f766e" stroke-width="1.8" class="state-loop" marker-end="url(#arrTeal)" />
+          <text id="vState" x="74" y="110" text-anchor="middle" font-size="11" font-family="Consolas,monospace" font-weight="700" fill="#0f766e">x_hat=118.0</text>
+          <text x="74" y="153" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">r2 Observer (C++)</text>
+          <text id="vR2" x="74" y="174" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#334155">||r2|| = 0.20</text>
+          <text x="74" y="191" text-anchor="middle" font-size="10.5" fill="#64748b">state_t -&gt; state_t+1</text>
+
+          <!-- r3 NODE Ensemble -->
+          <rect x="14" y="212" width="120" height="58" rx="6" fill="#ffffff" stroke="#5b21b6" stroke-width="1.5" />
+          <text x="74" y="232" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">r3 NODE (10x)</text>
+          <text id="vR3" x="74" y="250" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#334155">r3 = -0.10 kPa</text>
+          <text id="vSig" x="74" y="264" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#5b21b6">sigma_hat = 0.40</text>
+
+          <!-- Combiner Sigma -->
+          <rect x="158" y="266" width="98" height="44" rx="6" fill="#eaf0f8" stroke="#1b365d" stroke-width="1.6" />
+          <text x="207" y="285" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b365d">&Sigma; Combiner</text>
+          <text id="vSigma" x="207" y="302" text-anchor="middle" font-size="11.5" font-family="Consolas,monospace" fill="#1b365d">T_sig = 0.25</text>
+
+          <!-- Change Detectors -->
+          <rect id="boxD1" x="158" y="46" width="98" height="54" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="207" y="66" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">|r1| &gt; J1</text>
+          <text id="aD1" x="207" y="87" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">NOMINAL</text>
+
+          <rect id="boxD2" x="158" y="132" width="98" height="54" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="207" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">CUSUM g(t)</text>
+          <text id="aD2" x="207" y="173" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">g = 0.00</text>
+
+          <rect id="boxD3" x="158" y="200" width="98" height="54" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="207" y="220" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">|r3| &gt; J_t</text>
+          <text id="aD3" x="207" y="241" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">J_t = 3.2</text>
+
+          <!-- Internal DAG Edges -->
+          <line x1="134" y1="73" x2="156" y2="73" stroke="#64748b" stroke-width="1.5" class="flow-edge" marker-end="url(#arrSlate)" />
+          <line x1="134" y1="159" x2="156" y2="159" stroke="#64748b" stroke-width="1.5" class="flow-edge" marker-end="url(#arrSlate)" />
+          <line x1="134" y1="228" x2="156" y2="227" stroke="#64748b" stroke-width="1.5" class="flow-edge" marker-end="url(#arrSlate)" />
+          <line x1="134" y1="184" x2="156" y2="282" stroke="#1b365d" stroke-width="1.3" class="flow-edge" marker-end="url(#arrNavy)" />
+          <line x1="134" y1="254" x2="156" y2="290" stroke="#1b365d" stroke-width="1.3" class="flow-edge" marker-end="url(#arrNavy)" />
+
+          <!-- Fault Isolation Logic -->
+          <rect x="280" y="46" width="120" height="264" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.8" />
+          <text x="340" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">Fault Isolation</text>
+          <text x="340" y="85" text-anchor="middle" font-size="11" fill="#64748b">FSM + Bayesian Filter</text>
+
+          <g transform="translate(288, 102)">
+            <text x="0" y="12" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">fpic</text>
+            <rect x="34" y="2" width="66" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
+            <rect id="bFpic" x="34" y="2" width="2" height="12" rx="3" fill="#2563eb" />
+
+            <text x="0" y="36" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">fpim</text>
+            <rect x="34" y="26" width="66" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
+            <rect id="bFpim" x="34" y="26" width="2" height="12" rx="3" fill="#0f766e" />
+
+            <text x="0" y="60" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">fwaf</text>
+            <rect x="34" y="50" width="66" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
+            <rect id="bFwaf" x="34" y="50" width="2" height="12" rx="3" fill="#5b21b6" />
+
+            <text x="0" y="84" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">fiml</text>
+            <rect x="34" y="74" width="66" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
+            <rect id="bFiml" x="34" y="74" width="2" height="12" rx="3" fill="#b45309" />
+
+            <text x="0" y="108" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">fx</text>
+            <rect x="34" y="98" width="66" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
+            <rect id="bFx" x="34" y="98" width="2" height="12" rx="3" fill="#b91c1c" />
+          </g>
+
+          <line x1="290" y1="234" x2="390" y2="234" stroke="#e2e8f0" />
+          <text id="detFlag" x="340" y="256" text-anchor="middle" font-size="12" font-family="Consolas,monospace" font-weight="700" fill="#15803d">detection = 0</text>
+          <text id="topDiag" x="340" y="276" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">No Fault</text>
+          <text id="sumCheck" x="340" y="296" text-anchor="middle" font-size="10.5" font-family="Consolas,monospace" fill="#64748b">sum(iso) = 0.00</text>
+
+          <!-- Detector -> Isolation Edges -->
+          <line x1="256" y1="73" x2="278" y2="112" stroke="#64748b" stroke-width="1.4" class="flow-edge" marker-end="url(#arrSlate)" />
+          <line x1="256" y1="159" x2="278" y2="159" stroke="#64748b" stroke-width="1.4" class="flow-edge" marker-end="url(#arrSlate)" />
+          <line x1="256" y1="227" x2="278" y2="200" stroke="#64748b" stroke-width="1.4" class="flow-edge" marker-end="url(#arrSlate)" />
+          <line x1="256" y1="288" x2="278" y2="250" stroke="#1b365d" stroke-width="1.4" class="flow-edge" marker-end="url(#arrNavy)" />
+        </g>
+
+        <!-- Edge 3 -> 4 + Animated Pulse -->
+        <line x1="864" y1="176" x2="900" y2="176" stroke="#1b365d" stroke-width="2" class="flow-edge" marker-end="url(#arrNavy)" />
+        <circle id="tok34" cx="882" cy="176" r="4.5" fill="#15803d" />
+
+        <!-- STAGE 4: Joint Evaluator -->
+        <g transform="translate(904, 18)">
+          <rect width="206" height="316" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <rect width="206" height="32" rx="10" fill="#15803d" />
+          <rect y="20" width="206" height="12" fill="#15803d" />
+          <text x="103" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">4. Joint Benchmark Metrics</text>
+
+          <rect x="12" y="44" width="182" height="124" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="20" y="63" font-size="11.5" font-weight="700" fill="#1b365d">Live Diagnostic Metrics</text>
+          <text id="mFar" x="20" y="84" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">FAR:  0.0%</text>
+          <text id="mTdr" x="20" y="103" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">TDR:  --</text>
+          <text id="mFia" x="20" y="122" font-size="11.5" font-family="Consolas,monospace" fill="#0f172a">FIA:  --</text>
+          <text id="mScore" x="20" y="141" font-size="11.5" font-family="Consolas,monospace" font-weight="700" fill="#1b365d">Score: --</text>
+          <text id="mDelay" x="20" y="159" font-size="11" font-family="Consolas,monospace" fill="#64748b">Delay: --</text>
+
+          <rect x="12" y="178" width="182" height="126" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="20" y="197" font-size="11.5" font-weight="700" fill="#15803d">Systems / Real-Time</text>
+          <text id="mLat" x="20" y="218" font-size="11.5" font-family="Consolas,monospace" font-weight="700" fill="#15803d">p99: 1.4 ms</text>
+          <rect x="20" y="228" width="164" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
+          <!-- 50 ms vertical marker -->
+          <line x1="102" y1="224" x2="102" y2="244" stroke="#b45309" stroke-width="1.6" stroke-dasharray="2 2" />
+          <rect id="latBar" x="20" y="228" width="6" height="12" rx="3" fill="#15803d" />
+          <text x="20" y="257" font-size="10.5" fill="#64748b">50 ms (20 Hz) | 100 ms cap</text>
+          <text id="mMem" x="20" y="276" font-size="11.5" font-family="Consolas,monospace" fill="#334155">RSS: 42 MB (C++)</text>
+          <text x="20" y="294" font-size="11" font-family="Consolas,monospace" font-weight="700" fill="#15803d">Causality: PASS</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Live Mathematical Equations Panel -->
+    <div class="eq-grid">
+      <div class="eq-box">
+        <div class="eq-head">Plant &amp; Multiplicative Fault [1, 2]</div>
+        <div class="eq-math">x(t+1) = a*x(t) + b*u(t)</div>
+        <div class="eq-math">y_pic(t) = (1 + f_pic) * x_pic(t)</div>
+        <div id="eqPlantLive" class="eq-live">f_pic = 0.00 | leak = 0.0 mm</div>
+      </div>
+      <div class="eq-box" style="border-left-color: var(--teal);">
+        <div class="eq-head">Stateful Observer &amp; Residuals [3, 5]</div>
+        <div class="eq-math">x_hat(t+1) = a*x_hat(t) + b*u*(t)</div>
+        <div class="eq-math">r1 = y_pic - y_alg | r2 = y* - x_hat</div>
+        <div id="eqObsLive" class="eq-live">x_hat = 118.0 | r2_pic=+0.0 r2_pim=+0.0</div>
+      </div>
+      <div class="eq-box" style="border-left-color: var(--violet);">
+        <div class="eq-head">Adaptive NODE &amp; CUSUM [6, 9]</div>
+        <div class="eq-math">J_t = J_0 + k * sigma_hat(t)</div>
+        <div class="eq-math">g(t) = max(0, g(t-1) + ||r2|| - nu)</div>
+        <div id="eqDetLive" class="eq-live">J_t = 3.20 kPa | g(t) = 0.00</div>
+      </div>
+      <div class="eq-box" style="border-left-color: var(--green);">
+        <div class="eq-head">Isolation &amp; Composite Score [2, 4]</div>
+        <div class="eq-math">Score = ((1 - FAR) + TDR + FIA) / 3</div>
+        <div class="eq-math">iso = [fpic, fpim, fwaf, fiml, fx]</div>
+        <div id="eqIsoLive" class="eq-live">det=0 | p_max=0.00 | score=--</div>
+      </div>
+    </div>
+
+    <!-- Causal Trace Log -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span class="card-title" style="margin:0;">Live Causal Execution Trace (RunDiagnoser.py Contract)</span>
+        <span style="font-family:Consolas,monospace; font-size:11.5px; color:var(--green); font-weight:700;">strict causal step: (out_t, state_next) = step(in_t, state_t)</span>
+      </div>
+      <div id="traceLog" class="trace-box"><div>Initializing stream...</div></div>
+    </div>
+
+    <div class="footnote">
+      <span><strong>Note:</strong> Interactive conceptual simulator illustrating the proposed modular architecture and equations for TQDV30 scope discussion (empirical LiU-ICE benchmark numbers will be measured during VT2027).</span>
+      <span>Mahir Rahman &middot; 6MICS / ISY Vehicular Systems &middot; Linköping University</span>
+    </div>
+  </div>
+
+  <script>
+    // Seeded deterministic PRNG (Mulberry32) so SIL replay is strictly reproducible
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const A1 = 0.85, B1 = 18.0, C1 = 1.5; // x_pic steady ~ 120 kPa when u~1
+    const A2 = 0.82, B2 = 0.12;           // x_pim steady ~ 80 kPa
+
+    let rng = mulberry32(42);
+    const sim = {
+      playing: true,
+      scenario: 'fpic', // 'NF' | 'fpic' | 'fiml'
+      glitch: 'clean',  // 'clean' | 'drop' | 'jitter' | 'stuck'
+      kernel: 'cpp',    // 'cpp' | 'python'
+      k: 0,
+      t: 118.0,
+      // True plant states
+      xPic: 118.0, xPim: 78.5,
+      // Last delivered SIL values (for ZOH drop & stuck-at)
+      yPicHold: 118.0, yPimHold: 78.5, uHold: 1.0,
+      // Observer internal states (whiteboard x_hat recursion)
+      xHatPic: 118.0, xHatPim: 78.5,
+      // Recursive CUSUM state & Bayesian posterior
+      cusum: 0.0,
+      post: [0.2, 0.2, 0.2, 0.2, 0.2],
+      // Live dynamic metrics (accumulated from real simulation steps!)
+      nNom: 0, nFA: 0, nFault: 0, nTD: 0, fiaSum: 0, firstDetT: null,
+      // Sparkline history
+      picHist: Array(30).fill(105),
+      pimHist: Array(30).fill(128),
+      logs: [],
+      pulsePhase: 0
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function gauss() {
+      const u1 = Math.max(1e-6, rng());
+      const u2 = rng();
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    }
+
+    function resetSim() {
+      rng = mulberry32(42);
+      const u0 = 1.0 + 0.24 * Math.sin(0.55 * 118.0) + 0.09 * Math.cos(1.35 * 118.0);
+      const x0Pic = (B1 * u0 + C1) / (1.0 - A1);
+      const x0Pim = (B2 * x0Pic) / (1.0 - A2);
+      sim.k = 0; sim.t = 118.0;
+      sim.xPic = x0Pic; sim.xPim = x0Pim;
+      sim.yPicHold = x0Pic; sim.yPimHold = x0Pim; sim.uHold = u0;
+      sim.xHatPic = x0Pic; sim.xHatPim = x0Pim;
+      sim.cusum = 0.0;
+      sim.post = [0.2, 0.2, 0.2, 0.2, 0.2];
+      sim.nNom = 0; sim.nFA = 0; sim.nFault = 0; sim.nTD = 0; sim.fiaSum = 0; sim.firstDetT = null;
+      const y0Pic = Math.max(68, Math.min(144, 144 - ((x0Pic - 60) / 85) * 76));
+      const y0Pim = Math.max(68, Math.min(144, 144 - ((x0Pim - 60) / 85) * 76));
+      sim.picHist = Array(30).fill(y0Pic);
+      sim.pimHist = Array(30).fill(y0Pim);
+      sim.logs = [];
+      stepOnce();
+    }
+
+    function syncButtons() {
+      const setActive = (id, val) => {
+        document.querySelectorAll(`#${id} .ctrl-btn`).forEach(b => b.classList.toggle('active', b.dataset.val === val));
+      };
+      setActive('scenarioBtns', sim.scenario);
+      setActive('glitchBtns', sim.glitch);
+      setActive('kernelBtns', sim.kernel);
+      $('btnPlay').textContent = sim.playing ? 'Pause' : 'Play';
+      document.querySelectorAll('.flow-edge').forEach(el => el.classList.toggle('flow-paused', !sim.playing));
+    }
+
+    function stepOnce() {
+      sim.k += 1;
+      sim.t = +(118.0 + sim.k * 0.05).toFixed(2);
+      const faultOn = sim.scenario !== 'NF' && sim.t >= 120.0;
+
+      // 1. True physical plant dynamics (20 Hz discrete air-path proxy)
+      const u = 1.0 + 0.24 * Math.sin(0.55 * sim.t) + 0.09 * Math.cos(1.35 * sim.t);
+      const leakDrop = (faultOn && sim.scenario === 'fiml') ? 2.4 : 0.0;
+      sim.xPic = A1 * sim.xPic + B1 * u + C1;
+      sim.xPim = A2 * sim.xPim + B2 * sim.xPic - leakDrop;
+
+      // Measurement model (exact LiU-ICE multiplicative sensor fault y = (1 + f)*x)
+      const fPic = (faultOn && sim.scenario === 'fpic') ? 0.10 : 0.0;
+      const yPicRaw = (1.0 + fPic) * sim.xPic + gauss() * 0.45;
+      const yPimRaw = sim.xPim + gauss() * 0.35;
+
+      // 2. SIL Telemetry Perturbation Operator F(S, F) -> S*
+      let yPic = yPicRaw, yPim = yPimRaw, uMeas = u;
+      let dtEff = 0.050;
+      let s2Action = 'S* = S (pass)';
+      let s2Color = '#15803d';
+      let sigmaOOD = 0.42; // baseline ensemble std (kPa)
+
+      if (sim.glitch === 'drop' && (sim.k * 7) % 20 < 3) {
+        // 15% packet drop with Zero-Order Hold
+        yPic = sim.yPicHold; yPim = sim.yPimHold; uMeas = sim.uHold;
+        s2Action = 'DROP -> ZOH hold';
+        s2Color = '#b91c1c';
+        sigmaOOD = 1.15;
+      } else if (sim.glitch === 'jitter') {
+        const jit = (rng() - 0.5) * 0.030; // +/- 15 ms
+        dtEff = 0.050 + jit;
+        // Sampling jitter causes small phase/discretization error
+        const phaseErr = (jit / 0.050) * 1.4;
+        yPic = yPicRaw + phaseErr * Math.cos(0.55 * sim.t);
+        yPim = yPimRaw + phaseErr * 0.7 * Math.cos(0.55 * sim.t);
+        s2Action = `JITTER (${(jit * 1000 >= 0 ? '+' : '')}${(jit * 1000).toFixed(1)} ms)`;
+        s2Color = '#b45309';
+        sigmaOOD = 1.05;
+        sim.yPicHold = yPic; sim.yPimHold = yPim; sim.uHold = uMeas;
+      } else if (sim.glitch === 'stuck' && (sim.k % 24 >= 10 && sim.k % 24 < 20)) {
+        // 0.5 s frozen sensor buffer on y_pic
+        yPic = sim.yPicHold;
+        s2Action = 'STUCK-AT y_pic';
+        s2Color = '#b91c1c';
+        sigmaOOD = 1.45;
+      } else {
+        sim.yPicHold = yPic; sim.yPimHold = yPim; sim.uHold = uMeas;
+      }
+
+      // 3. Residual Generators (strictly causal using S_t* and state_t)
+      // r1: Stateless algebraic consistency (static equilibrium estimate of p_ic from u)
+      const yPicAlg = (B1 * uMeas + C1) / (1.0 - A1);
+      const r1 = yPic - yPicAlg;
+
+      // r2: Stateful observer (exact whiteboard recursion x_hat(t+1) = a*x_hat(t) + b*u(t))
+      const xHatPicNext = A1 * sim.xHatPic + B1 * uMeas + C1;
+      const xHatPimNext = A2 * sim.xHatPim + B2 * xHatPicNext;
+      const r2Pic = yPic - xHatPicNext;
+      const r2Pim = yPim - xHatPimNext;
+      const r2Norm = Math.hypot(r2Pic / 2.2, r2Pim / 1.8);
+      sim.xHatPic = xHatPicNext;
+      sim.xHatPim = xHatPimNext;
+
+      // r3: 10-model grey-box NODE ensemble residual on manifold pressure + epistemic spread sigma_hat
+      const r3 = r2Pim + gauss() * 0.25;
+      const sigmaHat = sigmaOOD + (Math.abs(r2Pic) > 4 ? 0.35 : 0.0);
+      const J0 = 2.0, kAdapt = 2.6;
+      const Jt = J0 + kAdapt * sigmaHat;
+
+      // Sigma Combiner (weighted L2 / Mahalanobis-style multivariate statistic)
+      const tSigma = Math.sqrt((r1 / 6.5) ** 2 + (r2Pic / 2.4) ** 2 + (r2Pim / 2.0) ** 2 + (r3 / 2.2) ** 2);
+
+      // 4. Change Detectors
+      const J1 = 10.5;
+      const alm1 = Math.abs(r1) > J1;
+      const nu = 1.15, hCusum = 4.5;
+      sim.cusum = Math.max(0, sim.cusum + r2Norm - nu);
+      const alm2 = sim.cusum > hCusum;
+      const alm3 = Math.abs(r3) > Jt;
+
+      // Detection decision (requires stateful CUSUM or combined agreement to avoid single-sample noise)
+      const detected = (alm2 || (alm1 && tSigma > 3.2) || alm3) ? 1 : 0;
+
+      // 5. Fault Isolation Logic (Fault Signature Matrix + Bayesian Temporal Smoothing)
+      // Signatures over [fpic, fpim, fwaf, fiml, fx]:
+      let iso = [0, 0, 0, 0, 0];
+      let topName = 'No Fault';
+      if (detected) {
+        const sPic = Math.abs(r2Pic) / 2.2;
+        const sPim = Math.abs(r2Pim) / 1.8;
+        const lik = [
+          Math.exp(-0.35 * Math.max(0, 3.8 - sPic) ** 2) * Math.exp(-0.4 * sPim ** 2) + 0.02, // fpic
+          Math.exp(-0.4 * sPic ** 2) * Math.exp(-0.5 * Math.max(0, 2.5 - Math.max(0, r2Pim)) ** 2) * 0.25 + 0.015, // fpim
+          0.03, // fwaf
+          Math.exp(-0.4 * sPic ** 2) * Math.exp(-0.3 * Math.max(0, 3.6 - Math.max(0, -r2Pim)) ** 2) + 0.02, // fiml (negative r2Pim!)
+          (sim.glitch !== 'clean' && !faultOn) ? 0.55 : 0.04 // fx (OOD / glitch anomaly)
+        ];
+        const lSum = lik.reduce((a, b) => a + b, 0);
+        const lNorm = lik.map(v => v / lSum);
+        const alpha = 0.65;
+        sim.post = sim.post.map((p, i) => alpha * p + (1 - alpha) * lNorm[i]);
+        const pSum = sim.post.reduce((a, b) => a + b, 0);
+        iso = sim.post.map(p => p / pSum);
+        const labels = ['fypic (sensor)', 'fypim (sensor)', 'fywaf (sensor)', 'fiml (6mm leak)', 'fx (unknown/OOD)'];
+        const bestI = iso.indexOf(Math.max(...iso));
+        topName = labels[bestI];
+      } else {
+        sim.post = [0.2, 0.2, 0.2, 0.2, 0.2];
+      }
+
+      // 6. Dynamically Accumulated Benchmark Metrics (FAR, TDR, FIA, Composite Score)
+      if (!faultOn) {
+        sim.nNom += 1;
+        if (detected) sim.nFA += 1;
+      } else {
+        sim.nFault += 1;
+        if (detected) {
+          sim.nTD += 1;
+          if (sim.firstDetT === null) sim.firstDetT = sim.t;
+          const trueIdx = sim.scenario === 'fpic' ? 0 : 3;
+          sim.fiaSum += iso[trueIdx];
+        }
+      }
+
+      const far = sim.nNom > 0 ? sim.nFA / sim.nNom : 0;
+      const tdr = sim.nFault > 0 ? sim.nTD / sim.nFault : null;
+      const fia = sim.nTD > 0 ? sim.fiaSum / sim.nTD : null;
+      const compScore = (tdr !== null && fia !== null) ? ((1 - far) + tdr + fia) / 3 : null;
+
+      // Latency profile (C++ pybind11 vs Python 10-model NODE ensemble)
+      const baseLat = sim.kernel === 'cpp' ? 1.3 : 39.5;
+      const extraJit = sim.glitch === 'jitter' ? (sim.kernel === 'cpp' ? 0.4 : 13.8) : 0;
+      const p99 = +(baseLat + extraJit + rng() * (sim.kernel === 'cpp' ? 0.35 : 4.2)).toFixed(1);
+
+      // Update sparklines (map 60..145 kPa into y=144..68)
+      const mapY = (v) => Math.max(68, Math.min(144, 144 - ((v - 60) / 85) * 76));
+      sim.picHist.push(mapY(yPic));
+      sim.pimHist.push(mapY(yPim));
+      if (sim.picHist.length > 30) { sim.picHist.shift(); sim.pimHist.shift(); }
+      const pts = (arr) => arr.map((y, i) => `${(20 + i * 4.95).toFixed(1)},${y.toFixed(1)}`).join(' ');
+      $('sparkPic').setAttribute('points', pts(sim.picHist));
+      $('sparkPim').setAttribute('points', pts(sim.pimHist));
+
+      // Update DOM readouts
+      $('simClock').textContent = `t = ${sim.t.toFixed(2)} s (sample #${sim.k}, dt = 0.05 s)`;
+      $('s1Pic').textContent = `y_pic: ${yPic.toFixed(1)} kPa`;
+      $('s1Pim').textContent = `y_pim: ${yPim.toFixed(1)} kPa`;
+      $('s1FaultTag').textContent = faultOn ? (sim.scenario === 'fpic' ? 'Plant: fypic +10%' : 'Plant: fiml 6 mm') : 'Plant: Nominal';
+      $('s1FaultTag').setAttribute('fill', faultOn ? '#b91c1c' : '#15803d');
+
+      const modeLabels = { clean: 'Clean 20 Hz', drop: 'Packet Drop (15%)', jitter: 'Timing Jitter', stuck: 'Stuck-At Frame' };
+      $('s2Mode').textContent = modeLabels[sim.glitch];
+      $('s2Action').textContent = s2Action;
+      $('s2Action').setAttribute('fill', s2Color);
+      $('s2Dt').textContent = `dt_eff = ${(dtEff * 1000).toFixed(1)} ms`;
+
+      $('vR1').textContent = `r1 = ${(r1 >= 0 ? '+' : '')}${r1.toFixed(2)} kPa`;
+      $('vState').textContent = `x_hat=${sim.xHatPic.toFixed(1)}`;
+      $('vR2').textContent = `||r2|| = ${r2Norm.toFixed(2)}`;
+      $('vR3').textContent = `r3 = ${(r3 >= 0 ? '+' : '')}${r3.toFixed(2)} kPa`;
+      $('vSig').textContent = `sigma_hat = ${sigmaHat.toFixed(2)}`;
+      $('vSigma').textContent = `T_sig = ${tSigma.toFixed(2)}`;
+
+      const styleDet = (boxId, txtId, on, label) => {
+        $(txtId).textContent = label;
+        $(txtId).setAttribute('fill', on ? '#b91c1c' : '#15803d');
+        $(boxId).setAttribute('stroke', on ? '#b91c1c' : '#cbd5e1');
+        $(boxId).setAttribute('fill', on ? '#fef2f2' : '#ffffff');
+      };
+      styleDet('boxD1', 'aD1', alm1, alm1 ? 'ALARM' : 'NOMINAL');
+      styleDet('boxD2', 'aD2', alm2, alm2 ? `ALARM (${sim.cusum.toFixed(1)})` : `g = ${sim.cusum.toFixed(1)}`);
+      styleDet('boxD3', 'aD3', alm3, alm3 ? `ALARM (>${Jt.toFixed(1)})` : `J_t = ${Jt.toFixed(1)}`);
+
+      const bw = (v) => Math.max(2, Math.round(v * 66));
+      ['bFpic', 'bFpim', 'bFwaf', 'bFiml', 'bFx'].forEach((id, i) => $(id).setAttribute('width', bw(iso[i])));
+      $('detFlag').textContent = `detection = ${detected}`;
+      $('detFlag').setAttribute('fill', detected ? '#b91c1c' : '#15803d');
+      $('topDiag').textContent = topName;
+      $('sumCheck').textContent = `sum(iso) = ${iso.reduce((a, b) => a + b, 0).toFixed(2)}`;
+
+      // Status Pill
+      const pill = $('statusPill');
+      if (detected && faultOn) {
+        pill.textContent = `FAULT ISOLATED: ${topName.toUpperCase()}`;
+        pill.style.background = '#fef2f2'; pill.style.color = '#b91c1c'; pill.style.borderColor = '#fca5a5';
+      } else if (detected && !faultOn) {
+        pill.textContent = 'FALSE ALARM (SIL PERTURBATION)';
+        pill.style.background = '#fffbeb'; pill.style.color = '#b45309'; pill.style.borderColor = '#fcd34d';
+      } else if (faultOn) {
+        pill.textContent = 'FAULT ACTIVE (ACCUMULATING CUSUM)';
+        pill.style.background = '#fffbeb'; pill.style.color = '#b45309'; pill.style.borderColor = '#fcd34d';
+      } else {
+        pill.textContent = 'NOMINAL OPERATION';
+        pill.style.background = '#f0fdf4'; pill.style.color = '#15803d'; pill.style.borderColor = '#86efac';
+      }
+
+      // Stage 4 Metrics
+      $('mFar').textContent = `FAR:   ${(far * 100).toFixed(1)}%`;
+      $('mTdr').textContent = `TDR:   ${tdr !== null ? (tdr * 100).toFixed(1) + '%' : '--'}`;
+      $('mFia').textContent = `FIA:   ${fia !== null ? (fia * 100).toFixed(1) + '%' : '--'}`;
+      $('mScore').textContent = `Score: ${compScore !== null ? compScore.toFixed(3) : '--'}`;
+      $('mDelay').textContent = `Delay: ${sim.firstDetT !== null ? (sim.firstDetT - 120.0).toFixed(2) + ' s' : '--'}`;
+
+      $('mLat').textContent = `p99: ${p99.toFixed(1)} ms`;
+      const over50 = p99 > 50;
+      $('mLat').setAttribute('fill', over50 ? '#b45309' : '#15803d');
+      $('latBar').setAttribute('fill', over50 ? '#b45309' : '#15803d');
+      $('latBar').setAttribute('width', Math.min(164, Math.max(5, Math.round((p99 / 100) * 164))));
+      $('mMem').textContent = sim.kernel === 'cpp' ? 'RSS: 42 MB (C++)' : 'RSS: 486 MB (PyTorch)';
+
+      // Live Equations Strip
+      $('eqPlantLive').textContent = `f_pic = ${fPic.toFixed(2)} | leak = ${leakDrop > 0 ? '6.0' : '0.0'} mm | u = ${u.toFixed(2)}`;
+      $('eqObsLive').textContent = `x_hat=${sim.xHatPic.toFixed(1)} | r2_pic=${r2Pic.toFixed(2)} | r2_pim=${r2Pim.toFixed(2)}`;
+      $('eqDetLive').textContent = `J_t = ${Jt.toFixed(2)} kPa | g(t) = ${sim.cusum.toFixed(2)} (h=${hCusum})`;
+      $('eqIsoLive').textContent = `det=${detected} | p_max=${Math.max(...iso).toFixed(2)} | score=${compScore !== null ? compScore.toFixed(3) : '--'}`;
+
+      // Causal Trace Log
+      const line = `t=${sim.t.toFixed(2)}s | F=${sim.glitch.padEnd(6)} | r1=${r1.toFixed(2)} ||r2||=${r2Norm.toFixed(2)} r3=${r3.toFixed(2)} T_sig=${tSigma.toFixed(2)} | det=${detected} iso=[${iso.map(x => x.toFixed(2)).join(',')}] | ${p99.toFixed(1)}ms`;
+      sim.logs.unshift(line);
+      if (sim.logs.length > 3) sim.logs.pop();
+      $('traceLog').innerHTML = sim.logs.map((l, i) => `<div class="${i === 0 ? '' : 'trace-muted'}">${l}</div>`).join('');
+    }
+
+    // Smooth edge-only pulse tokens (never collide with boxes!)
+    let lastTs = performance.now();
+    function loop(now) {
+      if (sim.playing) {
+        const dt = (now - lastTs) / 1000;
+        sim.pulsePhase += dt * 1.6;
+        if (sim.pulsePhase >= 1) {
+          sim.pulsePhase = 0;
+          stepOnce();
+        }
+        const p = sim.pulsePhase;
+        $('tok12').setAttribute('cx', (196 + p * 34).toFixed(1));
+        $('tok23').setAttribute('cx', (410 + p * 34).toFixed(1));
+        $('tok34').setAttribute('cx', (866 + p * 32).toFixed(1));
+        $('tok23').setAttribute('fill', sim.glitch === 'clean' ? '#1b365d' : (sim.glitch === 'jitter' ? '#b45309' : '#b91c1c'));
+      }
+      lastTs = now;
+      requestAnimationFrame(loop);
+    }
+
+    // Wire UI buttons
+    document.querySelectorAll('#scenarioBtns .ctrl-btn').forEach(b => b.addEventListener('click', () => {
+      sim.scenario = b.dataset.val;
+      syncButtons();
+      resetSim();
+    }));
+    document.querySelectorAll('#glitchBtns .ctrl-btn').forEach(b => b.addEventListener('click', () => {
+      sim.glitch = b.dataset.val;
+      syncButtons();
+      resetSim();
+    }));
+    document.querySelectorAll('#kernelBtns .ctrl-btn').forEach(b => b.addEventListener('click', () => {
+      sim.kernel = b.dataset.val;
+      syncButtons();
+      stepOnce();
+    }));
+    $('btnPlay').addEventListener('click', () => { sim.playing = !sim.playing; syncButtons(); });
+    $('btnStep').addEventListener('click', () => { sim.playing = false; syncButtons(); stepOnce(); });
+    $('btnReset').addEventListener('click', () => resetSim());
+
+    syncButtons();
+    resetSim();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
